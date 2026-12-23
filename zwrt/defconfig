@@ -1,0 +1,41 @@
+# Skyworth SK-D849N CU (中国联通) ZWRT (next v3.0 + Linux 7.3.7)
+# 采用源码默认大分区方案: skyworth_sk-d849n-cu (zte-xgpon-onu-nand-ubi)
+#   22 MiB kernel @ 0x00200000 + 224 MiB dynamic UBI @ 0x02000000
+#   保留原厂只读分区: u-boot / parameter tags / others / wlan
+CONFIG_TARGET_zte=y
+CONFIG_TARGET_zte_zx279133=y
+CONFIG_TARGET_zte_zx279133_DEVICE_skyworth_sk-d849n-cu=y
+
+# --- Wi-Fi 6 + WOE 0-CPU 硬件卸载(next 原生 mt76, 与 SK-D847N 自定义一致) ---
+# 上游 zx279133 base-files 已内置 11-mt7916-caldata + zte-wlan-caldata,
+# 可从只读 "wlan" 分区自动提取本机 MT7916 EEPROM 校准数据。
+CONFIG_PACKAGE_kmod-mt7915e=y
+CONFIG_PACKAGE_kmod-mt7916-firmware=y
+CONFIG_PACKAGE_wpad-openssl=y
+
+# --- IPTV 可选插件(沿用 SK-D847N 自定义要求) ---
+CONFIG_PACKAGE_luci-app-zte-iptv=y
+CONFIG_PACKAGE_zte-iptv-omcproxy=y
+CONFIG_PACKAGE_zte-iptv-msd=y
+
+# --- NPU 智能 SQM(默认已在包列表,显式确保) ---
+CONFIG_PACKAGE_luci-app-zte-sqm=y
+CONFIG_PACKAGE_luci-i18n-zte-sqm-zh-cn=y
+
+# --- UPnP (编译进固件,避开在线 apk 源 librt 缺失;用 nftables 变体避开 iptables 依赖链) ---
+CONFIG_PACKAGE_luci-app-upnp=y
+CONFIG_PACKAGE_luci-i18n-upnp-zh-cn=y
+CONFIG_PACKAGE_miniupnpd-nftables=y
+
+# --- Argon 主题(仅编译进固件,不额外强制设为默认) ---
+CONFIG_PACKAGE_luci-theme-argon=y
+
+# --- ZWRT Mesh(自带 zte-meshd 依赖及中文,package/zte/luci-app-zte-mesh) ---
+CONFIG_PACKAGE_luci-app-zte-mesh=y
+
+# --- FlowProxy(package/fxfall/luci-app-flowproxy,自带中文语言包) ---
+CONFIG_PACKAGE_luci-app-flowproxy=y
+
+# --- ccache 编译缓存加速(DEVEL 必须同时开启,否则 CCACHE 会被 make defconfig 静默清掉) ---
+CONFIG_DEVEL=y
+CONFIG_CCACHE=y

@@ -1,0 +1,199 @@
+name: Build SK-D849N-CU ZWRT Firmware (Linux 7.3.7)
+
+on:
+  # 手动触发（默认 latest 基线）；如需每日定时构建可自行添加 schedule
+  # schedule:
+  #   - cron: '30 22 * * *'   # 每天 06:00 北京时间
+  workflow_dispatch:
+    inputs:
+      zwrt_ref:
+        description: 'ZWRT 基线（latest=next 分支最新 / pinned=锁定稳定版 d3e73022 / master）'
+        required: true
+        default: 'latest'
+        type: choice
+        options:
+          - latest
+          - pinned
+          - master
+      custom_ref:
+        description: '自定义基线：留空=用上面的下拉选择；填写=优先用它（任意 commit SHA / 分支 / tag）'
+        required: false
+        default: ''
+      version:
+        description: '版本号（留空=自动使用编译时间，如 v20261223-1546，精确到分钟；用于固件文件名、固件包与 Release 名称）'
+        required: false
+        default: ''
+      changelog:
+        description: '本次修改内容（写入固件包内 CHANGELOG.txt，并作为 Release 说明）'
+        required: true
+        default: '常规构建'
+
+permissions:
+  contents: write
+
+jobs:
+  build-firmware:
+    runs-on: ubuntu-24.04
+    env:
+      # 按编译器内容哈希校验，避免 CI 每次重建 toolchain 时间戳变化导致 ccache 缓存失效
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: file_macro,locale,time_macros
+      CCACHE_MAXSIZE: 4G
+      CCACHE_DIR: build/zwrt/.ccache
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve firmware version
+        id: ver
+        env:
+          RAW_VERSION: ${{ inputs.version }}
+        run: |
+          V="${RAW_VERSION:-v$(TZ=Asia/Shanghai date '+%Y%m%d-%H%M')}"
+          V="$(printf '%s' "$V" | sed 's/[^A-Za-z0-9._-]/_/g')"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Resolved firmware version: $V"
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h
+
+      - name: Install OpenWrt/ZWRT build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            ack antlr3 asciidoc autoconf automake autopoint binutils bison \
+            build-essential bzip2 ccache cmake cpio curl device-tree-compiler \
+            ecj fastjar flex gawk gettext gcc-multilib g++-multilib git gperf \
+            haveged help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev \
+            libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev \
+            libncurses-dev libpython3-dev libreadline-dev libssl-dev libtool \
+            lrzsz msmtp nano ninja-build p7zip p7zip-full patch pkgconf \
+            python3 python3-pip python3-ply python3-docutils python3-pyelftools \
+            qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo \
+            uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev zstd
+
+      - name: Cache ZWRT downloads & ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/zwrt/dl
+            build/zwrt/.ccache
+          key: zwrt-cache-${{ hashFiles('scripts/build-zwrt.sh', 'zwrt/**') }}-${{ github.run_id }}
+          restore-keys: |
+            zwrt-cache-${{ hashFiles('scripts/build-zwrt.sh', 'zwrt/**') }}-
+            zwrt-cache-
+            zwrt-dl-
+
+      - name: Build ZWRT Linux 7.3.7 firmware for SK-D849N CU
+        env:
+          ZWRT_REF: ${{ inputs.custom_ref != '' && inputs.custom_ref || inputs.zwrt_ref || 'latest' }}
+          FW_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          echo "==> Selected ZWRT baseline ref: $ZWRT_REF"
+          chmod +x scripts/build-zwrt.sh
+          echo "===== ccache 构建前统计（重置计数）====="
+          mkdir -p build/zwrt/.ccache
+          ccache -z || true
+          ./scripts/build-zwrt.sh
+          echo "===== ccache 命中率统计 ====="
+          ccache -s || true
+
+      - name: Generate version & changelog file into firmware package
+        env:
+          FW_VERSION: ${{ steps.ver.outputs.version }}
+          FW_CHANGELOG: ${{ inputs.changelog }}
+          ZWRT_REF: ${{ inputs.custom_ref != '' && inputs.custom_ref || inputs.zwrt_ref || 'latest' }}
+        run: |
+          cat > out/VERSION.txt <<EOF
+          SK-D849N CU ZWRT Firmware
+          =========================
+          Version   : ${FW_VERSION}
+          Release   : ${FW_CHANGELOG}
+          Build Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')
+          Commit    : ${{ github.sha }}
+          Kernel    : Linux 7.3.7
+          Target    : zte/zx279133 (Skyworth SK-D849N CU)
+          Partition : upstream stock nand-ubi (22 MiB kernel + 224 MiB UBI)
+          Default IP: 192.168.40.1
+          Features  : WOE/WED offload, Wi-Fi 6, IPTV, SQM, UPnP, Mesh, FlowProxy
+          ZWRT Base : $(grep '^ZWRT_COMMIT=' out/BASELINE.txt | cut -d= -f2 | cut -c1-12) ($ZWRT_REF)
+          EOF
+          cp out/VERSION.txt out/CHANGELOG.txt
+
+      - name: Rename firmware files with version
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          cd out
+          mv sk-d849n-cu-zwrt-initramfs.itb "sk-d849n-cu-zwrt-${VERSION}-initramfs.itb"
+          mv sk-d849n-cu-zwrt-sysupgrade.bin "sk-d849n-cu-zwrt-${VERSION}-sysupgrade.bin"
+          mv sk-d849n-cu-zwrt.manifest "sk-d849n-cu-zwrt-${VERSION}.manifest"
+          mv VERSION.txt "sk-d849n-cu-zwrt-${VERSION}-VERSION.txt"
+          mv CHANGELOG.txt "sk-d849n-cu-zwrt-${VERSION}-CHANGELOG.txt"
+          mv BASELINE.txt "sk-d849n-cu-zwrt-${VERSION}-BASELINE.txt"
+          rm -f SHA256SUMS
+          ls -lh
+
+      - name: Refresh SHA256SUMS (include version & changelog)
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          cd out
+          sha256sum \
+            "sk-d849n-cu-zwrt-${VERSION}-initramfs.itb" \
+            "sk-d849n-cu-zwrt-${VERSION}-sysupgrade.bin" \
+            "sk-d849n-cu-zwrt-${VERSION}.manifest" \
+            "sk-d849n-cu-zwrt-${VERSION}-VERSION.txt" \
+            "sk-d849n-cu-zwrt-${VERSION}-CHANGELOG.txt" \
+            "sk-d849n-cu-zwrt-${VERSION}-BASELINE.txt" \
+            > "sk-d849n-cu-zwrt-${VERSION}-SHA256SUMS"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SK-D849N-CU-ZWRT-${{ steps.ver.outputs.version }}
+          path: |
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-initramfs.itb
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-sysupgrade.bin
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}.manifest
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-VERSION.txt
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-CHANGELOG.txt
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-BASELINE.txt
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-SHA256SUMS
+
+      - name: Create/Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.version }}
+          name: SK-D849N CU ZWRT ${{ steps.ver.outputs.version }}
+          body: |
+            ## SK-D849N CU（中国联通）ZWRT 固件 ${{ steps.ver.outputs.version }}
+
+            ### 本次修改内容
+            ${{ inputs.changelog }}
+
+            ### 分区方案
+            - 源码默认大分区 `skyworth_sk-d849n-cu`（`zte-xgpon-onu-nand-ubi`）
+            - `22 MiB kernel @ 0x00200000` + `224 MiB UBI @ 0x02000000`
+            - 首次刷机需按下方刷机指南在 U-Boot 设置 `mtdparts` / `bootcmd`
+
+            ### 内置功能
+            - Wi-Fi 6 + WOE/WED 无线硬件卸载（mt7915e 0-CPU offload）
+            - IPTV / 智能 SQM / UPnP（nftables 版）/ ZWRT Mesh / FlowProxy / Argon 主题
+            - 默认 LAN IP：`192.168.40.1`（DHCP 192.168.40.100-249）
+
+            ### 校验与刷机
+            各文件 SHA256 见附件 SHA256SUMS。
+            首次刷机：先 TFTP 启动 `initramfs.itb`，再刷入 `sysupgrade.bin`，重启进入 U-Boot 设置 `mtdparts` 与 `bootcmd` 并 `saveenv`。
+            详见仓库 `docs/刷机方法.md`。
+          files: |
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-initramfs.itb
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-sysupgrade.bin
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}.manifest
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-VERSION.txt
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-CHANGELOG.txt
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-BASELINE.txt
+            out/sk-d849n-cu-zwrt-${{ steps.ver.outputs.version }}-SHA256SUMS

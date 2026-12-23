@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# SK-D849N CU first-boot network defaults (aligned with SK-D847N customization):
+#
+# 1) Default LAN address -> 192.168.40.1/24
+#    Upstream config_generate sets 192.168.1.1 first; this script runs after
+#    it and overrides the address.
+#
+# 2) LAN DHCPv4 server -> enabled
+#    On ZX279133 boards board.json may lack a "network" section, so 15_odhcpd
+#    writes V4MODE=disabled into dhcp.lan.dhcpv4. Turn it back on here.
+#    The DHCP pool follows the LAN subnet automatically (192.168.40.100-249).
+#
+# Filename "99-zz-" sorts after stock 99-* uci-defaults. Guarded by board_name
+# so other ZX279133 boards are untouched.
+
+case "$(board_name)" in
+skyworth,sk-d849n-cu) ;;
+*) exit 0 ;;
+esac
+
+[ "$(uci -q get network.lan.proto)" = "static" ] || exit 0
+
+uci -q set network.lan.ipaddr='192.168.40.1'
+uci -q set network.lan.netmask='255.255.255.0'
+
+uci -q set dhcp.lan.dhcpv4='server'
+uci -q delete dhcp.lan.ignore
+
+uci -q commit network
+uci -q commit dhcp
+
+exit 0
