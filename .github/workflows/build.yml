@@ -118,7 +118,7 @@ jobs:
           Target    : zte/zx279133 (Skyworth SK-D849N CU)
           Partition : upstream stock nand-ubi (22 MiB kernel + 224 MiB UBI)
           Default IP: 192.168.40.1
-          Features  : WOE/WED offload, Wi-Fi 6, IPTV, SQM, UPnP, Mesh, FlowProxy
+          Features  : Wi-Fi 6 (stock WOE), NPU OC, IPTV, SQM, UPnP, Mesh, FlowProxy
           ZWRT Base : $(grep '^ZWRT_COMMIT=' out/BASELINE.txt | cut -d= -f2 | cut -c1-12) ($ZWRT_REF)
           EOF
           cp out/VERSION.txt out/CHANGELOG.txt
@@ -181,7 +181,8 @@ jobs:
             - 首次刷机需按下方刷机指南在 U-Boot 设置 `mtdparts` / `bootcmd`
 
             ### 内置功能
-            - Wi-Fi 6 + WOE/WED 无线硬件卸载（mt7915e 0-CPU offload）
+            - Wi-Fi 6（完全跟随上游 WOE / HW BA Reorder）+ `zte-wlan-caldata` 校准提取
+            - NPU 超频（`luci-app-zte-oc`，默认配置）
             - IPTV / 智能 SQM / UPnP（nftables 版）/ ZWRT Mesh / FlowProxy / Argon 主题
             - 默认 LAN IP：`192.168.40.1`（DHCP 192.168.40.100-249）
 

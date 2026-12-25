@@ -16,9 +16,10 @@
 | ccache 加速 | `CONFIG_DEVEL=y` + `CONFIG_CCACHE=y`，`CCACHE_COMPILERCHECK=content`、`CCACHE_MAXSIZE=4G`，Actions 缓存 `dl` + `.ccache` |
 | 默认 latest 基线 | `workflow_dispatch` 默认 `latest`（`next` HEAD），可选 `pinned` (`d3e73022`) / `master` / 自定义 SHA |
 | 编译时间版本显示 | `DISTRIB_DESCRIPTION` / `os-release` 注入 `Build YYYY-MM-DD HH:MM CST`，LuCI「固件版本」页可见；Release 与产物名统一带版本号 |
-| 无线 WOE 0-CPU 卸载 | 默认跟随上游 HW BA Reorder（#297 `e8e63f4f56` 加固）；保留 `ZWRT_KEEP_HW_REORDER=0` A/B 回退开关与锚点校验 |
+| 无线 WOE / HW BA Reorder | **完全跟随上游源码**，无本地自定义开关（已移除 #297 `ZWRT_KEEP_HW_REORDER` 覆盖块） |
+| NPU 超频 | 内置上游 `luci-app-zte-oc`（保持默认配置，LuCI 系统菜单可调） |
 | 预装插件 | IPTV（`luci-app-zte-iptv` / `omcproxy` / `msd`）、NPU 智能 SQM、UPnP（nftables 版）、Argon 主题、ZWRT Mesh、FlowProxy |
-| Wi-Fi 6 | `kmod-mt7915e` + `kmod-mt7916-firmware` + `wpad-openssl`；上游 `11-mt7916-caldata` + `zte-wlan-caldata` 自动从只读 `wlan` 分区提取本机 EEPROM |
+| Wi-Fi 6 | `kmod-mt7915e` + `kmod-mt7916-firmware` + `wpad-openssl` + `zte-wlan-caldata`（修复 `mt7915e` probe `-12` 无无线）；上游 `11-mt7916-caldata` 自动从只读 `wlan` 分区提取本机 EEPROM |
 | LuCI 修复 | `interfaces.js` 协议下拉默认读取已保存 proto，修复移动端误弹「确认切换协议」按钮 |
 
 ## 与 SK-D847N 仓库的差异
