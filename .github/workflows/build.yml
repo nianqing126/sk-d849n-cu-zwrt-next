@@ -1,9 +1,8 @@
 name: Build SK-D849N-CU ZWRT Firmware (Linux 7.3.7)
 
 on:
-  # 手动触发（默认 latest 基线）；如需每日定时构建可自行添加 schedule
-  # schedule:
-  #   - cron: '30 22 * * *'   # 每天 06:00 北京时间
+  schedule:
+    - cron: '0 23 * * *'   # 每天北京时间 07:00（UTC 23:00）自动跟随最新源码构建
   workflow_dispatch:
     inputs:
       zwrt_ref:
@@ -104,7 +103,7 @@ jobs:
       - name: Generate version & changelog file into firmware package
         env:
           FW_VERSION: ${{ steps.ver.outputs.version }}
-          FW_CHANGELOG: ${{ inputs.changelog }}
+          FW_CHANGELOG: ${{ inputs.changelog || '每日定时跟随最新源码构建' }}
           ZWRT_REF: ${{ inputs.custom_ref != '' && inputs.custom_ref || inputs.zwrt_ref || 'latest' }}
         run: |
           cat > out/VERSION.txt <<EOF
@@ -173,7 +172,7 @@ jobs:
             ## SK-D849N CU（中国联通）ZWRT 固件 ${{ steps.ver.outputs.version }}
 
             ### 本次修改内容
-            ${{ inputs.changelog }}
+            ${{ inputs.changelog || '每日定时跟随最新源码构建' }}
 
             ### 分区方案
             - 源码默认大分区 `skyworth_sk-d849n-cu`（`zte-xgpon-onu-nand-ubi`）
