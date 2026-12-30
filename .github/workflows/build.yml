@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       zwrt_ref:
-        description: 'ZWRT 基线（latest=next 分支最新 / pinned=锁定稳定版 d3e73022 / master）'
+        description: 'ZWRT 基线（latest=master 分支最新 / pinned=锁定稳定版 d3e73022 / master）'
         required: true
         default: 'latest'
         type: choice

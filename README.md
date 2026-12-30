@@ -1,6 +1,6 @@
 # Skyworth SK-D849N CU（中国联通）ZWRT 固件构建仓库
 
-基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) `next` 分支（Linux 7.3.7），为 **创维 SK-D849N CU（中国联通版，`vid=2` / `TDY09`）** 云编译 ZWRT 固件。
+基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) `master` 分支（Linux 7.3.7），为 **创维 SK-D849N CU（中国联通版，`vid=2` / `TDY09`）** 云编译 ZWRT 固件。
 
 **分区方案采用上游源码默认大分区** `skyworth_sk-d849n-cu`（`zte-xgpon-onu-nand-ubi`）：
 `22 MiB kernel @ 0x00200000` + `224 MiB dynamic UBI @ 0x02000000`，**不覆盖上游 DTS / mk / 分区表**。
@@ -14,7 +14,7 @@
 | 自定义项 | 说明 |
 | :--- | :--- |
 | ccache 加速 | `CONFIG_DEVEL=y` + `CONFIG_CCACHE=y`，`CCACHE_COMPILERCHECK=content`、`CCACHE_MAXSIZE=4G`，Actions 缓存 `dl` + `.ccache` |
-| 默认 latest 基线 | `workflow_dispatch` 默认 `latest`（`next` HEAD），可选 `pinned` (`d3e73022`) / `master` / 自定义 SHA |
+| 默认 latest 基线 | `workflow_dispatch` 默认 `latest`（`master` HEAD），可选 `pinned` (`d3e73022`) / 自定义 SHA |
 | 编译时间版本显示 | `DISTRIB_DESCRIPTION` / `os-release` 注入 `Build YYYY-MM-DD HH:MM CST`，LuCI「固件版本」页可见；Release 与产物名统一带版本号 |
 | 无线 WOE / HW BA Reorder | **完全跟随上游源码**，无本地自定义开关（已移除 #297 `ZWRT_KEEP_HW_REORDER` 覆盖块） |
 | NPU 超频 | 内置上游 `luci-app-zte-oc`（保持默认配置，LuCI 系统菜单可调） |

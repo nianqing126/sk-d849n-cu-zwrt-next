@@ -1,4 +1,4 @@
-# Skyworth SK-D849N CU (中国联通) ZWRT (next v3.0 + Linux 7.3.7)
+# Skyworth SK-D849N CU (中国联通) ZWRT (master v3.0 + Linux 7.3.7)
 # 采用源码默认大分区方案: skyworth_sk-d849n-cu (zte-xgpon-onu-nand-ubi)
 #   22 MiB kernel @ 0x00200000 + 224 MiB dynamic UBI @ 0x02000000
 #   保留原厂只读分区: u-boot / parameter tags / others / wlan

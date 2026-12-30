@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible ZWRT (next v3.0 + Linux 7.3.7) build script for Skyworth SK-D849N CU
+# Reproducible ZWRT (master + Linux 7.3.7) build script for Skyworth SK-D849N CU
 # Uses upstream stock profile skyworth_sk-d849n-cu (22 MiB kernel + 224 MiB UBI,
 # "nand-ubi" big-partition layout); no DTS/mk/partition overrides are applied.
 set -euo pipefail
@@ -10,7 +10,7 @@ OUT_DIR="${OUT_DIR:-$ROOT_DIR/out}"
 
 ZWRT_REPO="${ZWRT_REPO:-https://github.com/fxfall/ZWRT.git}"
 # ZWRT_REF selects which upstream baseline to build:
-#   latest  -> the current HEAD of the default 'next' branch (default)
+#   latest  -> the current HEAD of the default 'master' branch (default)
 #   pinned  -> the locked, known-good commit below (opt-in, reproducible)
 #   <other> -> any commit SHA / branch / tag you pass explicitly
 # ZWRT_COMMIT is kept as a manual override.
@@ -39,13 +39,9 @@ case "$ZWRT_REF" in
     ZWRT_COMMIT="$ZWRT_PINNED_COMMIT"
     echo "==> Baseline: PINNED commit $ZWRT_COMMIT"
     ;;
-  latest|next)
-    ZWRT_COMMIT="$(git -C "$WORK_DIR" rev-parse refs/remotes/origin/next)"
-    echo "==> Baseline: LATEST next HEAD $ZWRT_COMMIT"
-    ;;
-  master)
+  latest|next|master)
     ZWRT_COMMIT="$(git -C "$WORK_DIR" rev-parse refs/remotes/origin/master)"
-    echo "==> Baseline: master HEAD $ZWRT_COMMIT"
+    echo "==> Baseline: LATEST master HEAD $ZWRT_COMMIT"
     ;;
   *)
     # Explicit commit / branch / tag supplied by the caller.
@@ -68,14 +64,14 @@ echo "ZWRT_REF=$ZWRT_REF" > "$OUT_DIR/BASELINE.txt"
 echo "ZWRT_COMMIT=$ZWRT_COMMIT" >> "$OUT_DIR/BASELINE.txt"
 git -C "$WORK_DIR" log -1 --format='ZWRT_DATE=%cI%nZWRT_SUBJECT=%s' >> "$OUT_DIR/BASELINE.txt"
 
-echo "==> Applying SK-D849N-CU patches (tolerant: skip patches that no longer apply on next)..."
+echo "==> Applying SK-D849N-CU patches (tolerant: skip patches that no longer apply on master)..."
 for p in "$ROOT_DIR"/zwrt/patches/*.patch; do
     [ -e "$p" ] || continue
     echo "    applying $(basename "$p")"
     if git -C "$WORK_DIR" apply "$p"; then
         echo "    OK: $(basename "$p")"
     else
-        echo "    SKIPPED (not applicable on next): $(basename "$p")"
+        echo "    SKIPPED (not applicable on master): $(basename "$p")"
     fi
 done
 
@@ -146,11 +142,11 @@ if [ -f "$OSREL_T" ]; then
     fi
 fi
 
-# next already ships PCIe + pinctrl support (242-pci-zx279133-pcie.patch,
+# master already ships PCIe + pinctrl support (242-pci-zx279133-pcie.patch,
 # 110-pinctrl-zx279133.patch). The legacy overlay files below are duplicates
 # and would make the in-tree 242 patch fail ("pcie-zx279133.c already exists").
-# Remove them so next's built-in (more complete, MSI-capable) driver is used.
-echo "==> Removing legacy PCIe overlay files superseded by next..."
+# Remove them so master's built-in (more complete, MSI-capable) driver is used.
+echo "==> Removing legacy PCIe overlay files superseded by master..."
 rm -f "$WORK_DIR/target/linux/zte/files/drivers/pci/controller/dwc/pcie-zx279133.c"
 rm -f "$WORK_DIR/target/linux/zte/patches-7.3/246-pinctrl-zx279133-pcie.patch"
 rm -f "$WORK_DIR/target/linux/zte/patches-7.3/247-pci-dwc-zx279133-pcie.patch"
@@ -193,7 +189,7 @@ BIN_DIR="$WORK_DIR/bin/targets/zte/zx279133"
 echo "==> Firmware files in $BIN_DIR:"
 ls -lh "$BIN_DIR"/* 2>/dev/null || true
 
-# next v3.0 renamed the distro to "ZWRT 25.12-SNAPSHOT", so image names no
+# ZWRT v3.0 renamed the distro to "ZWRT 25.12-SNAPSHOT", so image names no
 # longer start with "immortalwrt-". Match by suffix instead of hardcoded name.
 find_img() {
     # $1 = glob pattern; fail clearly if nothing matched
